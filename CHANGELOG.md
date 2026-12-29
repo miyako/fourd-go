@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The project is now called fourd-go, like its siblings, and the import path is
+  `github.com/miyako/fourd-go`. It was `github.com/miyako/go-fourd` in 0.1.0. The
+  package is still `fourd`, and so is the name of the driver.
 - SQLlib_4D comes from its release tag v2.0.1. The C files are the same as in
   0.1.0.
 

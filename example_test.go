@@ -8,7 +8,7 @@ import (
 	"log"
 	"time"
 
-	fourd "github.com/miyako/go-fourd"
+	fourd "github.com/miyako/fourd-go"
 )
 
 func Example() {

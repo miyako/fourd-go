@@ -30,7 +30,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/miyako/go-fourd/internal/wire"
+	"github.com/miyako/fourd-go/internal/wire"
 )
 
 // How long a connection that is no longer wanted may take to say goodbye.

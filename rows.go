@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/miyako/go-fourd/internal/wire"
+	"github.com/miyako/fourd-go/internal/wire"
 )
 
 type rows struct {

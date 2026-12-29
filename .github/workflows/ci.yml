@@ -136,14 +136,14 @@ jobs:
       - name: Build the README's example
         env:
           GOPROXY: direct
-          GONOSUMDB: github.com/miyako/go-fourd
+          GONOSUMDB: github.com/miyako/fourd-go
         run: |
           mkdir example && cd example
           awk '/^```go$/ { on = 1; next } /^```$/ { if (on) exit } on' ../repository/README.md >main.go
           go mod init example.test/example
-          go get "github.com/miyako/go-fourd@$GITHUB_SHA"
+          go get "github.com/miyako/fourd-go@$GITHUB_SHA"
           go build -o example.exe .
-          go install "github.com/miyako/go-fourd/cmd/fourdq@$GITHUB_SHA"
+          go install "github.com/miyako/fourd-go/cmd/fourdq@$GITHUB_SHA"
           "$(go env GOPATH)/bin/fourdq" -version
           # Nobody listens there.
           if FOURD_DSN='fourd://Designer@127.0.0.1:1/' ./example.exe 2>message; then exit 1; fi

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	fourd "github.com/miyako/go-fourd"
-	"github.com/miyako/go-fourd/internal/replay"
+	fourd "github.com/miyako/fourd-go"
+	"github.com/miyako/fourd-go/internal/replay"
 )
 
 // The tests replay recorded conversations with a real 4D.
@@ -144,7 +144,7 @@ func goroutinesOfDriver() []string {
 	var found []string
 	for _, stack := range bytes.Split(buffer, []byte("\n\n")) {
 		s := string(stack)
-		if strings.Contains(s, "miyako/go-fourd") && !strings.Contains(s, "go-fourd/internal/replay") &&
+		if strings.Contains(s, "miyako/fourd-go") && !strings.Contains(s, "fourd-go/internal/replay") &&
 			!strings.Contains(s, "testing.tRunner") && !strings.Contains(s, "testing.(*M)") {
 			found = append(found, s)
 		}

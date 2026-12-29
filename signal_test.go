@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	fourd "github.com/miyako/go-fourd"
-	"github.com/miyako/go-fourd/internal/replay"
+	fourd "github.com/miyako/fourd-go"
+	"github.com/miyako/fourd-go/internal/replay"
 )
 
 // The Go runtime interrupts its threads with signals. The C library would take

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	fourd "github.com/miyako/go-fourd"
-	"github.com/miyako/go-fourd/internal/clib"
+	fourd "github.com/miyako/fourd-go"
+	"github.com/miyako/fourd-go/internal/clib"
 )
 
 func TestDSN(t *testing.T) {

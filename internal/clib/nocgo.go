@@ -6,7 +6,7 @@ package clib
 import (
 	"context"
 
-	"github.com/miyako/go-fourd/internal/wire"
+	"github.com/miyako/fourd-go/internal/wire"
 )
 
 // Version returns the version of the C library.
@@ -17,5 +17,5 @@ func Live() int { return 0 }
 
 // Dial fails, as there is no library to do it.
 func Dial(context.Context, *wire.Options) (wire.Backend, error) {
-	return nil, &wire.Error{Message: "go-fourd was built without cgo: set CGO_ENABLED=1 and install a C compiler"}
+	return nil, &wire.Error{Message: "fourd-go was built without cgo: set CGO_ENABLED=1 and install a C compiler"}
 }

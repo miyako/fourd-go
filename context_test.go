@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	fourd "github.com/miyako/go-fourd"
-	"github.com/miyako/go-fourd/internal/clib"
-	"github.com/miyako/go-fourd/internal/replay"
+	fourd "github.com/miyako/fourd-go"
+	"github.com/miyako/fourd-go/internal/clib"
+	"github.com/miyako/fourd-go/internal/replay"
 )
 
 func checkNothingLeft(t *testing.T, server *replay.Server) {

@@ -1,4 +1,4 @@
-# go-fourd
+# fourd-go
 
 A [`database/sql`](https://pkg.go.dev/database/sql) driver for the SQL server of
 [4D](https://www.4d.com), with contexts, transactions, real parameters and native
@@ -16,7 +16,7 @@ import (
 	"os"
 	"time"
 
-	_ "github.com/miyako/go-fourd"
+	_ "github.com/miyako/fourd-go"
 )
 
 func main() {
@@ -48,12 +48,12 @@ func main() {
 }
 ```
 
-Reference: [pkg.go.dev/github.com/miyako/go-fourd](https://pkg.go.dev/github.com/miyako/go-fourd).
+Reference: [pkg.go.dev/github.com/miyako/fourd-go](https://pkg.go.dev/github.com/miyako/fourd-go).
 
 ## Install
 
 ```sh
-go get github.com/miyako/go-fourd
+go get github.com/miyako/fourd-go
 ```
 
 Go 1.26 or newer and a C compiler are needed, as the driver contains the C library
@@ -177,7 +177,7 @@ returns an error. It cannot do this for transactions that you start by SQL.
 ## fourdq
 
 ```sh
-go install github.com/miyako/go-fourd/cmd/fourdq@latest
+go install github.com/miyako/fourd-go/cmd/fourdq@latest
 export FOURD_DSN='fourd://Designer:password@localhost:19812/'
 fourdq "SELECT * FROM Customers LIMIT 10"
 fourdq -format csv <query.sql >result.csv

@@ -1,5 +1,5 @@
 //%attributes = {"invisible":true}
-// Headless SQL server for the go-fourd tests: seed one picture and one
+// Headless SQL server for the fourd-go tests: seed one picture and one
 // object (neither can be written through SQL), then serve until killed.
 var $row : cs.TypesEntity
 var $picture : Picture

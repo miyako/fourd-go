@@ -1,6 +1,6 @@
 # Third-party notices
 
-go-fourd itself is under the MIT License, see `LICENSE`. It contains the
+fourd-go itself is under the MIT License, see `LICENSE`. It contains the
 following, in `internal/clib`, and so does every program built with it.
 
 ## lib4d_sql (SQLlib_4D)
@@ -9,7 +9,7 @@ Copyright (C) 2009 4D SAS, by Sergiy Temnikov, Laurent Esnault, Alexandre
 Morgaut and Stephane Planquart; maintained by the SQLlib_4D contributors.
 https://github.com/miyako/SQLlib_4D
 
-Offered under several licences, of which go-fourd uses the BSD License:
+Offered under several licences, of which fourd-go uses the BSD License:
 
     Copyright (c) 2009, 4D SAS
 

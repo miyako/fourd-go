@@ -1,4 +1,4 @@
-# go-fourd: a database/sql driver for 4D
+# fourd-go: a database/sql driver for 4D
 
 Status: specification for 0.1.0. Live test port: **19835**.
 
@@ -6,7 +6,7 @@ Status: specification for 0.1.0. Live test port: **19835**.
 
 Go is the language of small services and command line tools, and of Grafana's data source plug-ins. With a `database/sql` driver a 4D database gets HTTP services, exporters and dashboards without touching the 4D application. No Go driver for 4D was found; [`tabularis-4d`](https://github.com/miyako/tabularis-4d) by the same owner has a small Go client inside, but no reusable package.
 
-`go get github.com/miyako/go-fourd`, import, query.
+`go get github.com/miyako/fourd-go`, import, query.
 
 First users: a 4D developer who wants a Prometheus exporter or a small REST service; whoever writes the Grafana plug-in for 4D.
 
@@ -33,7 +33,7 @@ cgo costs per call, so a page crosses the border once and is decoded in Go. Go m
 ```go
 import (
     "database/sql"
-    _ "github.com/miyako/go-fourd"
+    _ "github.com/miyako/fourd-go"
 )
 
 db, err := sql.Open("fourd", "fourd://reports:secret@db.example.com:19812/?sslmode=verify_full")
@@ -100,7 +100,7 @@ Accepted when: `go get` followed by the README's example builds on a clean macOS
 
 ## A.1 Foundation
 
-- Built on [SQLlib_4D](https://github.com/miyako/SQLlib_4D) (`lib4d_sql`, C, multi-licensed, used under BSD), as a git submodule at `third_party/SQLlib_4D`, pinned to a release tag. This project needs 2.0.1, and `internal/clib` is its tag v2.0.1. (v0.1.0 was tagged shortly before that release, from the same commit, b849c72.) Nothing in the submodule is edited here; defects go upstream.
+- Built on [SQLlib_4D](https://github.com/miyako/SQLlib_4D) (`lib4d_sql`, C, multi-licensed, used under BSD), as a git submodule at `third_party/SQLlib_4D`, pinned to a release tag. This project needs 2.0.1, and `internal/clib` is its tag v2.0.1. (v0.1.0, when the project was still called go-fourd, was tagged shortly before that release, from the same commit, b849c72.) Nothing in the submodule is edited here; defects go upstream.
 - `FOURD_OPTIONS` (host, TLS, page size, protocol version) and the public `FOURD_API` functions in `lib4d_sql/fourd.h` are the only interface used, wherever that is enough. Where it is not, isolate the use of internals in one file and list it in the README's developer section.
 - The library is linked statically into the binary. Only the entry points the host needs are exported (macOS `-exported_symbol`, Linux version script, Windows `.def`), so that names never clash with other modules in the process.
 - A connection is not thread safe. The binding serialises calls on one connection, and never holds a runtime-wide lock (GIL and the like) while waiting for the network.
@@ -200,7 +200,7 @@ From PDO_4D (tested against 4D 21.2) and tabularis-4d. Confirm each point agains
 
 ## A.5 Repository, CI and release
 
-- Public repository `miyako/go-fourd`, default branch `main`, MIT. Files: `README.md`, `CHANGELOG.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `SPEC.md` (this file, kept true as decisions change), `.github/workflows/`.
+- Public repository `miyako/fourd-go`, default branch `main`, MIT. Files: `README.md`, `CHANGELOG.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `SPEC.md` (this file, kept true as decisions change), `.github/workflows/`.
 - README: what it is in two sentences, a complete example, install, settings, types, what differs in 4D's SQL, errors, limits, developing. Plain words, no claims that a test does not back.
 - GitHub Actions pinned by commit SHA, `permissions: contents: read` by default, checkouts without persisted credentials. Pull requests run the replay suite on macOS arm64 and x86_64, Windows x64, Linux x86_64 and arm64.
 - macOS arm64 runners are scarce: one job per architecture that builds everything in turn, and older runs of a pull request are cancelled.

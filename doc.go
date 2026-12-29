@@ -2,7 +2,7 @@
 //
 //	import (
 //		"database/sql"
-//		_ "github.com/miyako/go-fourd"
+//		_ "github.com/miyako/fourd-go"
 //	)
 //
 //	db, err := sql.Open("fourd", "fourd://Designer:password@localhost:19812/")

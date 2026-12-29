@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	fourd "github.com/miyako/go-fourd"
-	"github.com/miyako/go-fourd/internal/replay"
+	fourd "github.com/miyako/fourd-go"
+	"github.com/miyako/fourd-go/internal/replay"
 )
 
 func TestPlaceholders(t *testing.T) {

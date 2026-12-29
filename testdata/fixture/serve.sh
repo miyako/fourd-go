@@ -8,7 +8,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 app=${1:-/Applications/4D 21.2/4D.app/Contents/MacOS/4D}
-work=$(mktemp -d "${TMPDIR:-/tmp}/go-fourd-fixture.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/fourd-go-fixture.XXXXXX")
 trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; rm -rf "$work"' EXIT
 trap 'exit 0' INT TERM
 cp -R "$here/Project" "$work/Project"

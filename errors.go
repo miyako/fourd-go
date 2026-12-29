@@ -7,7 +7,7 @@ import (
 	"net"
 	"strconv"
 
-	"github.com/miyako/go-fourd/internal/wire"
+	"github.com/miyako/fourd-go/internal/wire"
 )
 
 // Error is a failure reported by 4D or by the driver. Get it with [errors.As],

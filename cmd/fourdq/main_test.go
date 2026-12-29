@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	fourd "github.com/miyako/go-fourd"
-	"github.com/miyako/go-fourd/internal/replay"
+	fourd "github.com/miyako/fourd-go"
+	"github.com/miyako/fourd-go/internal/replay"
 )
 
 // server returns the DSN of the test's recording. FOURD_TEST_DSN and

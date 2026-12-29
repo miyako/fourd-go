@@ -1,5 +1,5 @@
 /*
- * go-fourd - the C side of the border between Go and lib4d_sql.
+ * fourd-go - the C side of the border between Go and lib4d_sql.
  *
  * Every function that talks to the network handles one request, so that Go
  * crosses the border once per page. Only fgo_abort() may be called while

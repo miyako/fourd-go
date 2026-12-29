@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/miyako/go-fourd/internal/clib"
-	"github.com/miyako/go-fourd/internal/wire"
+	"github.com/miyako/fourd-go/internal/clib"
+	"github.com/miyako/fourd-go/internal/wire"
 )
 
 // SSLMode says whether to use TLS and what to check. TLS needs the build tag

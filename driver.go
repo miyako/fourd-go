@@ -6,8 +6,8 @@ import (
 	"database/sql/driver"
 	"errors"
 
-	"github.com/miyako/go-fourd/internal/clib"
-	"github.com/miyako/go-fourd/internal/wire"
+	"github.com/miyako/fourd-go/internal/clib"
+	"github.com/miyako/fourd-go/internal/wire"
 )
 
 // Version is the version of this driver.

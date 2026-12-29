@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/miyako/go-fourd/internal/wire"
+	"github.com/miyako/fourd-go/internal/wire"
 )
 
 // Duration is a value of 4D's type Time, which is a length of time and may

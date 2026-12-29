@@ -1,5 +1,5 @@
 /*
- * go-fourd - the C side of the border between Go and lib4d_sql.
+ * fourd-go - the C side of the border between Go and lib4d_sql.
  *
  * This is the only file that uses the library's internals (fourd_int.h):
  *

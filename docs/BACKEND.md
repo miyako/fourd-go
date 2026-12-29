@@ -1,6 +1,6 @@
 # cgo or pure Go?
 
-go-fourd talks to 4D through SQLlib_4D, a C library, and cgo. This page records
+fourd-go talks to 4D through SQLlib_4D, a C library, and cgo. This page records
 what building it that way has shown, for whoever decides whether a backend in Go
 should replace it. The API would not change: all of cgo is in `internal/clib`,
 behind the interface `wire.Backend`.
@@ -13,13 +13,13 @@ client in Go, `cli/sql4d.go` and `cli/tls.go`, of about 690 lines.
 Reading 10,000 rows of five columns (INT, VARCHAR, REAL, TIMESTAMP, an empty
 CLOB) from 4D 21.2 on the same Mac (Apple M5 Pro, Go 1.27.4), best of eight:
 
-| Rows per page | go-fourd | client of tabularis-4d |
+| Rows per page | fourd-go | client of tabularis-4d |
 | --- | --- | --- |
 | 100 | 132 ms | 47 ms |
 | 1,000 | 101 ms | 22 ms |
 | 10,000 | 92 ms | 18 ms |
 
-go-fourd's figure includes `database/sql`; the other client was called directly.
+fourd-go's figure includes `database/sql`; the other client was called directly.
 That is a part of the difference, but probably a small one. cgo is not
 the reason either: a page crosses the border once. SQLlib_4D does not buffer what
 it receives. It calls `recv()` for each value, and once more for the byte before

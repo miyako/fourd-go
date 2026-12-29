@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/miyako/go-fourd/internal/replay"
+	"github.com/miyako/fourd-go/internal/replay"
 )
 
 func utf16Cell(b []byte, s string) []byte {

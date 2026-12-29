@@ -27,7 +27,7 @@ import (
 	"os/signal"
 	"strings"
 
-	fourd "github.com/miyako/go-fourd"
+	fourd "github.com/miyako/fourd-go"
 )
 
 const (

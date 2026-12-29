@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	fourd "github.com/miyako/go-fourd"
+	fourd "github.com/miyako/fourd-go"
 )
 
 const allTypes = "id INT32, flag BOOLEAN, tiny INT16, huge INT64, amount REAL, exact NUMERIC, big_day TIMESTAMP, span INTERVAL, code VARCHAR(20), body CLOB, raw BLOB, uid UUID"
