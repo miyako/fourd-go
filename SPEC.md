@@ -23,7 +23,8 @@ The driver is built on SQLlib_4D through cgo. Go users expect `go get` to work w
 - The C sources of the pinned SQLlib_4D release are **copied** into `internal/clib/` by `scripts/vendor-sqllib.sh`, unchanged, with a file that records tag, commit and hashes. CI fails if they differ from that tag. (This replaces the submodule of appendix A.1.)
 - cgo compiles them with the system's C compiler. Windows needs MinGW-w64.
 - **TLS** needs OpenSSL, which `go get` cannot bring along. The default build has none. The build tag `fourd_openssl` links it through pkg-config. Without the tag every `sslmode` except `disabled` is an error that names the tag; `preferred` is also an error, so that nobody gets plain text unawares.
-- All cgo is in one internal package behind a small interface (`dial`, `exec`, `fetch`, `close`, `abort`). A backend in pure Go, with `crypto/tls`, cross compilation and no C compiler, could later replace it without changing the API. Write down in the repository what was learnt towards that decision, including a comparison with the client in `tabularis-4d`.
+- The shim (`shim.c`) opens the socket and logs in itself, because the library's connect cannot be interrupted and uses `select()`, and it depends on the `out_of_step` flag of SQLlib_4D 2.0.1.
+- All cgo is in one internal package behind a small interface (`dial`, `exec`, `fetch`, `close`, `abort`). A backend in pure Go, with `crypto/tls`, cross compilation and no C compiler, could later replace it without changing the API. What was learnt towards that decision, including a comparison with the client in `tabularis-4d`, is in [docs/BACKEND.md](docs/BACKEND.md).
 
 cgo costs per call, so a page crosses the border once and is decoded in Go. Go memory passed to C follows the pointer rules; tests run with `GODEBUG=cgocheck=1` and the race detector.
 
@@ -43,10 +44,13 @@ rows, err := db.QueryContext(ctx, "SELECT ID, name FROM Customers WHERE city = ?
 - Implements `driver.DriverContext, Connector, QueryerContext, ExecerContext, ConnPrepareContext, ConnBeginTx, Pinger, SessionResetter, Validator, NamedValueChecker`, and the `RowsColumnType…` interfaces: `ScanType, DatabaseTypeName, Nullable, Length`.
 - `?` and `sql.Named` with `:name` or `@name`.
 - Prepared statements exist on the client only, as 4D has no prepare step without execution. `NumInput` comes from the scanner.
-- **Contexts.** A deadline or cancel closes the socket; the call returns `ctx.Err()`, and `database/sql` drops the connection through `Validator`. No goroutine is left behind.
+- **Contexts.** A deadline or cancel shuts the socket down; the call returns `ctx.Err()`, and `database/sql` drops the connection through `Validator`. No goroutine is left behind.
+- An error 4D reports within a transaction ends it (see A.3). Further statements are refused with SQLSTATE 25P02, and `Commit` rolls back and returns an error.
 - `BeginTx` accepts the default isolation; others and `ReadOnly` return an error. `Result.LastInsertId` returns an error; `RowsAffected` works.
-- A connection lost while idle gives `driver.ErrBadConn`, so that the pool retries, but **only** if nothing of the statement was sent.
-- `fourd.Error{Code int64, SQLState, Message string}` with `errors.As`; `errors.Is(err, fourd.ErrDuplicate)` and a few others.
+- A connection lost while idle gives `driver.ErrBadConn`, so that the pool retries, but **only** if nothing of the statement was sent. If anything was sent the error is a `fourd.Error` with SQLSTATE 08S01 instead.
+- `fourd.Error{Code int64, SQLState, Message string}` with `errors.As`; `errors.Is(err, fourd.ErrDuplicate)` and a few others. There is none for a missing value, because 4D reports it as a duplicate (1248).
+- The `Nullable` of a result's columns is unknown: 4D does not tell. `sql.Conn.Raw` reaches `TLSActive() bool`.
+- `localhost` tries IPv4 first.
 
 ## 5. Types
 
@@ -63,7 +67,7 @@ rows, err := db.QueryContext(ctx, "SELECT ID, name FROM Customers WHERE city = ?
 
 `fourd.NullDuration` and use with `sql.Null[T]` are covered by tests.
 
-Helpers: `fourd.QuoteIdentifier`, `fourd.Tables(ctx, db)`, `fourd.Columns(ctx, db, table)`.
+Helpers: `fourd.QuoteIdentifier` (which drops `]`, since 4D cannot express it in a name), `fourd.Tables(ctx, db)`, `fourd.Columns(ctx, db, table)`.
 
 ## 6. fourdq
 
@@ -96,7 +100,7 @@ Accepted when: `go get` followed by the README's example builds on a clean macOS
 
 ## A.1 Foundation
 
-- Built on [SQLlib_4D](https://github.com/miyako/SQLlib_4D) (`lib4d_sql`, C, multi-licensed, used under BSD), as a git submodule at `third_party/SQLlib_4D`, pinned to a release tag. Start with **v2.0.1** if it has been released, otherwise v2.0.0 and move up when it is. Nothing in the submodule is edited here; defects go upstream.
+- Built on [SQLlib_4D](https://github.com/miyako/SQLlib_4D) (`lib4d_sql`, C, multi-licensed, used under BSD), as a git submodule at `third_party/SQLlib_4D`, pinned to a release tag. This project needs 2.0.1. Nothing in the submodule is edited here; defects go upstream.
 - `FOURD_OPTIONS` (host, TLS, page size, protocol version) and the public `FOURD_API` functions in `lib4d_sql/fourd.h` are the only interface used, wherever that is enough. Where it is not, isolate the use of internals in one file and list it in the README's developer section.
 - The library is linked statically into the binary. Only the entry points the host needs are exported (macOS `-exported_symbol`, Linux version script, Windows `.def`), so that names never clash with other modules in the process.
 - A connection is not thread safe. The binding serialises calls on one connection, and never holds a runtime-wide lock (GIL and the like) while waiting for the network.
@@ -130,10 +134,14 @@ From PDO_4D (tested against 4D 21.2) and tabularis-4d. Confirm each point agains
 - Placeholders are `?`. A scanner that rewrites named ones has to skip strings, `[names]`, `--` and `/* */` comments.
 - One statement per request. No generated-key retrieval: there is no equivalent of last insert id.
 - `COUNT(*)` can be NULL instead of 0 when nothing matches.
+- `SELECT` needs a FROM. `day` is a reserved word. A name cannot contain `]`.
+- In the system tables, `UPPER(…)` combined with another condition finds nothing, and comparisons are case-sensitive.
 - Transactions: `START TRANSACTION`, `COMMIT TRANSACTION`, `ROLLBACK TRANSACTION`. Isolation levels cannot be chosen. A server has one database; there is no `USE`.
+- **An error ends the transaction.** 4D rolls back at most errors in a statement (seen with 1102 and 1248, not with 1301 or an error in a row), says nothing, and commits what follows at once.
+- An error in a row after the first page crashes the server (4D 21.2, found by fourd-dotnet).
 - Rolling back the first record a table ever had leaves the table unreadable (4D 21.2; a server error, 1220).
 - A `UNIQUE` column in a table without a primary key rejects every insert with 1248; `PRIMARY KEY` works.
-- DDL locks the schema: parallel DDL fails with 1208 or 1167.
+- DDL locks the schema: parallel DDL fails with 1208 or 1167. `CREATE TABLE` reports one affected row.
 
 **Values**
 
@@ -152,14 +160,16 @@ From PDO_4D (tested against 4D 21.2) and tabularis-4d. Confirm each point agains
 
 **Parameters**
 
-- NULL has to be sent with a type 4D accepts in that place; `WHERE x = NULL` is not a match, as in all SQL.
+- NULL cannot be sent as a parameter (1110 or 1415), so it is written into the statement; `WHERE x = NULL` is not a match, as in all SQL.
 - 4D does not convert between text and numbers (1108, 1111, 1124). A typed host language sends native types and leaves it at that. A driver that receives everything as text retries with the other type, as PDO_4D does.
-- `IMAGE` and object values cannot be bound. Dates and times are bound as text (`2024-02-29`, `08:30:00`) or as `VK_TIMESTAMP`; test both against 4D and use the one that works everywhere.
+- `IMAGE` and object values cannot be bound. Bytes into a Picture field are accepted. Dates are bound as `VK_TIMESTAMP` and times as `VK_DURATION`, which work everywhere; text fails for a date with a time (1501) and for 24 hours and more (1505).
+- A Date field keeps a time part it is given, and then no longer equals the plain date.
+- An empty BLOB or Text, and NaN, are stored as NULL; infinities are kept.
 
 **Catalogue**
 
 - `_USER_TABLES(TABLE_NAME, TEMPORARY, …)`, `_USER_VIEWS(VIEW_NAME, …)`
-- `_USER_COLUMNS(TABLE_NAME, COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE, AUTOINCREMENT, AUTOGENERATE, COLUMN_ID)`; DATA_TYPE is 1 BOOLEAN, 3 SMALLINT, 4 INT, 5 INT64, 6 REAL, 7 FLOAT, 8 DATE, 9 TIME, 10 VARCHAR, 12 PICTURE, 14 TEXT, 18 BLOB, 21 OBJECT
+- `_USER_COLUMNS(TABLE_NAME, COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE, AUTOINCREMENT, AUTOGENERATE, COLUMN_ID)`; DATA_LENGTH counts bytes, two per character; DATA_TYPE is 1 BOOLEAN, 2 BYTE, 3 SMALLINT, 4 INT, 5 INT64, 6 REAL, 7 FLOAT, 8 DATE, 9 TIME, 10 VARCHAR, 12 PICTURE, 13 UUID, 14 TEXT, 18 BLOB, 21 OBJECT
 - `_USER_CONSTRAINTS(CONSTRAINT_ID, CONSTRAINT_NAME, CONSTRAINT_TYPE, TABLE_NAME, RELATED_TABLE_NAME, DELETE_RULE)`; type P primary, R foreign
 - `_USER_CONS_COLUMNS(CONSTRAINT_ID, TABLE_NAME, COLUMN_NAME, COLUMN_POSITION, RELATED_COLUMN_NAME)`
 - `_USER_INDEXES(INDEX_ID, INDEX_NAME, TABLE_NAME, UNIQUENESS)`, `_USER_IND_COLUMNS(INDEX_ID, TABLE_NAME, COLUMN_NAME, COLUMN_POSITION)`
@@ -173,18 +183,18 @@ From PDO_4D (tested against 4D 21.2) and tabularis-4d. Confirm each point agains
 | 1108, 1111, 1124 | HY004, HY105, HY004 | Incompatible types |
 | 1110 | 07002 | Wrong number of parameters |
 | 1113 | 22012 | Division by zero |
-| 1134 | 23000 | Column does not allow NULL |
+| 1134 | 23000 | Column does not allow NULL; not seen, 4D says 1248 |
 | 1136 | 42S01 | Table exists |
 | 1203 | HYC00 | Not implemented by 4D |
 | 1214 | 22003 | Out of range |
-| 1248 | 23000 | Duplicate value |
+| 1248 | 23000 | Duplicate value, or none where one is required |
 | 1301 | 42000 | Syntax error, often a reserved word that needs brackets |
 | none (library −1) | 08001 / 08S01 | Cannot connect / connection lost. After 08S01 the connection is unusable |
 
 ## A.4 Tests
 
 - **Replay.** The suite runs without 4D: recorded conversations with a real 4D are played back byte for byte, and the client must send exactly what it sent then. `tests/server.php` and `tests/recordings/` in PDO_4D define the format; port the player to the project's own language. Recording is a documented switch.
-- **Live.** A 4D fixture (project, headless server) is copied from PDO_4D's `tests/fixture/`, with this project's own port (see the front page). tool4d has no SQL server; the full application is at `/Applications/4D 21.2/`. Live tests run one at a time.
+- **Live.** A 4D fixture (project, headless server) is copied from PDO_4D's `tests/fixture/`, with this project's own port (see the front page). tool4d has no SQL server; the full application is at `/Applications/4D 21.2/`. Live tests run one at a time (`go test -p 1`).
 - Every type both ways, NULL, empty and zero values, non-BMP text, 1 MB BLOBs, results over several pages, several open results, errors of each class, a server that hangs up or never answers, TLS in every mode with a good, a wrong and an expired certificate.
 - Native code also runs under ASan and UBSan, and a loop of some thousand queries shows stable memory.
 

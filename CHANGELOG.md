@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0
+
+The first version, on top of [SQLlib_4D](https://github.com/miyako/SQLlib_4D).
+
+- `database/sql` driver `fourd` with contexts, transactions, `?` and named
+  parameters, column types and errors with SQLSTATEs.
+- `Config`, `ParseDSN`, `FormatDSN` and `NewConnector`.
+- `Duration`, `NullDuration`, `QuoteIdentifier`, `Tables` and `Columns`.
+- TLS with the build tag `fourd_openssl`.
+- The command `fourdq`.

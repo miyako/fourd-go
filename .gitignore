@@ -1,0 +1,7 @@
+.DS_Store
+/fourdq
+*.exe
+*.test
+*.out
+/testdata/fixture/Project/DerivedData/
+/testdata/fixture/Project/userPreferences.*

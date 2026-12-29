@@ -1,0 +1,7 @@
+* text=auto eol=lf
+testdata/recordings/*.txt -text
+cmd/fourdq/testdata/*.txt -text
+internal/clib/*.c -text
+internal/clib/*.h -text
+internal/clib/CREDITS -text
+internal/clib/LICENSE -text

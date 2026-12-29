@@ -1,0 +1,150 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GODEBUG: cgocheck=1
+  GOFLAGS: -p=4
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x86_64, runner: ubuntu-24.04 }
+          - { name: Linux arm64, runner: ubuntu-24.04-arm }
+          - { name: macOS arm64, runner: macos-latest }
+          - { name: macOS x86_64, runner: macos-15-intel }
+          - { name: Windows x64, runner: windows-2025 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Both Go releases in one job, as macOS machines are scarce.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: oldstable
+          cache: false
+      - name: Test with the previous Go
+        run: go version && go vet ./... && go test -race ./...
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Test with the current Go
+        run: go version && go vet ./... && go test -race ./...
+      - name: OpenSSL (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew list openssl@3 >/dev/null 2>&1 || brew install --quiet openssl@3
+          command -v pkg-config >/dev/null || brew install --quiet pkgconf
+          echo "PKG_CONFIG_PATH=$(brew --prefix openssl@3)/lib/pkgconfig" >>"$GITHUB_ENV"
+      - name: OpenSSL (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get -qq update && sudo apt-get -qq install -y libssl-dev pkg-config
+      - name: Test with TLS
+        if: runner.os != 'Windows'
+        run: go vet -tags fourd_openssl ./... && go test -race -tags fourd_openssl ./...
+      - name: OpenSSL (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-openssl mingw-w64-ucrt-x86_64-pkgconf
+      - name: Test with TLS (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: go vet -tags fourd_openssl ./... && go test -race -tags fourd_openssl ./...
+
+  checks:
+    name: Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - run: sudo apt-get -qq update && sudo apt-get -qq install -y libssl-dev pkg-config
+      - name: The C library is the one it claims to be
+        run: scripts/vendor-sqllib.sh --check
+      - name: Format
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: go.mod is tidy
+        run: go mod tidy -diff
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags fourd_openssl ./...
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      # At exit, AddressSanitizer reports everything C has not freed.
+      - name: Address, leak and undefined behaviour sanitizers
+        env:
+          CGO_CFLAGS: -g -O1 -fsanitize=undefined -fno-sanitize-recover=all
+          CGO_LDFLAGS: -fsanitize=undefined
+        run: go test -asan -tags fourd_openssl -skip TestStableMemory .
+      - name: Fuzz
+        run: |
+          for f in FuzzParse FuzzParseDSN; do go test -run '^$' -fuzz "^$f\$" -fuzztime 20s .; done
+          for f in FuzzDecoder FuzzText; do go test -run '^$' -fuzz "^$f\$" -fuzztime 20s ./internal/wire; done
+      - name: The benchmark runs
+        run: go test -run '^$' -bench 'Rows$' -benchtime 3x .
+
+  # What a user does: an empty module, go get, and the README's example.
+  consumer:
+    name: go get on ${{ matrix.runner }}
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-latest, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: repository
+          sparse-checkout: README.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Build the README's example
+        env:
+          GOPROXY: direct
+          GONOSUMDB: github.com/miyako/go-fourd
+        run: |
+          mkdir example && cd example
+          awk '/^```go$/ { on = 1; next } /^```$/ { if (on) exit } on' ../repository/README.md >main.go
+          go mod init example.test/example
+          go get "github.com/miyako/go-fourd@$GITHUB_SHA"
+          go build -o example.exe .
+          go install "github.com/miyako/go-fourd/cmd/fourdq@$GITHUB_SHA"
+          "$(go env GOPATH)/bin/fourdq" -version
+          # Nobody listens there.
+          if FOURD_DSN='fourd://Designer@127.0.0.1:1/' ./example.exe 2>message; then exit 1; fi
+          grep 'cannot connect to 127.0.0.1:1' message
