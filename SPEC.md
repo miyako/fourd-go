@@ -100,7 +100,7 @@ Accepted when: `go get` followed by the README's example builds on a clean macOS
 
 ## A.1 Foundation
 
-- Built on [SQLlib_4D](https://github.com/miyako/SQLlib_4D) (`lib4d_sql`, C, multi-licensed, used under BSD), as a git submodule at `third_party/SQLlib_4D`, pinned to a release tag. This project needs 2.0.1; until that is tagged, `internal/clib` is its merge commit b849c72. Nothing in the submodule is edited here; defects go upstream.
+- Built on [SQLlib_4D](https://github.com/miyako/SQLlib_4D) (`lib4d_sql`, C, multi-licensed, used under BSD), as a git submodule at `third_party/SQLlib_4D`, pinned to a release tag. This project needs 2.0.1, and `internal/clib` is its tag v2.0.1. (v0.1.0 was tagged shortly before that release, from the same commit, b849c72.) Nothing in the submodule is edited here; defects go upstream.
 - `FOURD_OPTIONS` (host, TLS, page size, protocol version) and the public `FOURD_API` functions in `lib4d_sql/fourd.h` are the only interface used, wherever that is enough. Where it is not, isolate the use of internals in one file and list it in the README's developer section.
 - The library is linked statically into the binary. Only the entry points the host needs are exported (macOS `-exported_symbol`, Linux version script, Windows `.def`), so that names never clash with other modules in the process.
 - A connection is not thread safe. The binding serialises calls on one connection, and never holds a runtime-wide lock (GIL and the like) while waiting for the network.

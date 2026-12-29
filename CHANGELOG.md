@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- SQLlib_4D comes from its release tag v2.0.1. The C files are the same as in
+  0.1.0.
+
 ## 0.1.0
 
 The first version, on top of [SQLlib_4D](https://github.com/miyako/SQLlib_4D)
