@@ -2,7 +2,8 @@
 
 ## 0.1.0
 
-The first version, on top of [SQLlib_4D](https://github.com/miyako/SQLlib_4D).
+The first version, on top of [SQLlib_4D](https://github.com/miyako/SQLlib_4D)
+2.0.1 as merged, before its release (commit b849c72).
 
 - `database/sql` driver `fourd` with contexts, transactions, `?` and named
   parameters, column types and errors with SQLSTATEs.
