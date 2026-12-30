@@ -45,7 +45,9 @@ rows, err := db.QueryContext(ctx, "SELECT ID, name FROM Customers WHERE city = ?
 - `?` and `sql.Named` with `:name` or `@name`.
 - Prepared statements exist on the client only, as 4D has no prepare step without execution. `NumInput` comes from the scanner.
 - **Contexts.** A deadline or cancel shuts the socket down; the call returns `ctx.Err()`, and `database/sql` drops the connection through `Validator`. No goroutine is left behind.
-- An error 4D reports within a transaction ends it (see A.3). Further statements are refused with SQLSTATE 25P02, and `Commit` rolls back and returns an error.
+- An error 4D reports within a transaction ends it (see A.3). Further statements are refused with SQLSTATE 25P02, and `Commit` rolls back and returns an error. The driver counts the transactions that SQL text starts and ends (4D goes by the first word), so the same holds for them. With inner transactions, all have to be rolled back; `Commit` and `Rollback` end them all. `BeginTx` within a transaction is an error (25001).
+- A connection that goes back to the pool with an open transaction is closed.
+- Outside a transaction, UPDATE, DELETE, INSERT ... SELECT and INSERT of several rows run in a transaction of the driver's. If the context ends, the connection is closed or the transaction rolled back.
 - `BeginTx` accepts the default isolation; others and `ReadOnly` return an error. `Result.LastInsertId` returns an error; `RowsAffected` works.
 - A connection lost while idle gives `driver.ErrBadConn`, so that the pool retries, but **only** if nothing of the statement was sent. If anything was sent the error is a `fourd.Error` with SQLSTATE 08S01 instead.
 - `fourd.Error{Code int64, SQLState, Message string}` with `errors.As`; `errors.Is(err, fourd.ErrDuplicate)` and a few others. There is none for a missing value, because 4D reports it as a duplicate (1248).
@@ -137,7 +139,9 @@ From PDO_4D (tested against 4D 21.2) and tabularis-4d. Confirm each point agains
 - `SELECT` needs a FROM. `day` is a reserved word. A name cannot contain `]`.
 - In the system tables, `UPPER(…)` combined with another condition finds nothing, and comparisons are case-sensitive.
 - Transactions: `START TRANSACTION`, `COMMIT TRANSACTION`, `ROLLBACK TRANSACTION`. Isolation levels cannot be chosen. A server has one database; there is no `USE`.
-- **An error ends the transaction.** 4D rolls back at most errors in a statement (seen with 1102 and 1248, not with 1301 or an error in a row), says nothing, and commits what follows at once.
+- **An error ends the transaction.** 4D rolls back at most errors in a statement (seen with 1102 and 1248, not with 1301 or an error in a row), says nothing, and commits what follows at once. The number alone does not decide: 1113 does both.
+- **Outside a transaction, a failed statement keeps the rows it had already changed:** UPDATE, DELETE, INSERT ... SELECT, and INSERT with several rows (`VALUES (5), (1)` with a duplicate 1 stores 5). 4D's setting "SQL Autocommit" (off by default) is said to prevent it.
+- 4D rolls back when the connection is closed.
 - An error in a row after the first page crashes the server (4D 21.2, found by fourd-dotnet).
 - Rolling back the first record a table ever had leaves the table unreadable (4D 21.2; a server error, 1220).
 - A `UNIQUE` column in a table without a primary key rejects every insert with 1248; `PRIMARY KEY` works.

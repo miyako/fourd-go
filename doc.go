@@ -30,5 +30,8 @@
 // 4D silently rolls a transaction back when a statement in it fails, and would
 // commit whatever follows. After an error the driver therefore refuses further
 // statements in the transaction, and Commit rolls back and returns an error. Use
-// [sql.DB.BeginTx]; the driver does not notice transactions started by SQL.
+// [sql.DB.BeginTx], or START TRANSACTION on a [sql.Conn], where the same holds.
+//
+// Outside a transaction, UPDATE, DELETE, INSERT ... SELECT and INSERT of several
+// rows change all rows or none: the driver puts a transaction around them.
 package fourd

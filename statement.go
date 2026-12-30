@@ -13,7 +13,19 @@ type statement struct {
 	placeholders []placeholder
 	named        bool
 	names        []string // each once, in the order of appearance
+	kind         kind
 }
+
+// kind is what a statement means for transactions.
+type kind int
+
+const (
+	other kind = iota
+	start
+	commit
+	rollback
+	changesRows // possibly several, of which 4D keeps the first ones if it fails
+)
 
 type placeholder struct {
 	start, end int
@@ -33,14 +45,26 @@ func skipPast(sql string, i int, end string) int {
 	return len(sql)
 }
 
-// parse finds the placeholders: "?", ":name" and "@name". They mean nothing in
-// strings, [names] and comments. A backslash is an ordinary character in 4D.
+// kinds has the kinds that the first word tells. 4D does not look at the second
+// one, either: START WORK does the same as START TRANSACTION.
+var kinds = map[string]kind{
+	"START":    start,
+	"COMMIT":   commit,
+	"ROLLBACK": rollback,
+	"UPDATE":   changesRows,
+	"DELETE":   changesRows,
+}
+
+// parse finds the placeholders: "?", ":name" and "@name", and the kind of the
+// statement. Neither is looked for in strings, [names] and comments. A backslash
+// is an ordinary character in 4D.
 func parse(sql string) (*statement, error) {
 	s := &statement{sql: sql}
 	if strings.IndexByte(sql, 0) >= 0 {
 		return nil, &Error{SQLState: "42000", Message: "the statement contains a NUL byte"}
 	}
 	terminated := false
+	first, insert, depth := true, false, 0 // depth of parentheses
 	for i := 0; i < len(sql); {
 		c := sql[i]
 		switch {
@@ -63,6 +87,8 @@ func parse(sql string) (*statement, error) {
 			// only, and was seen to crash if one of them is wrong.
 			return nil, unsupported("send one statement at a time")
 		}
+		wasFirst := first
+		first = false
 		switch c {
 		case '\'', '"':
 			i = skipPast(sql, i+1, sql[i:i+1]) // a doubled quote starts another literal
@@ -85,8 +111,30 @@ func parse(sql string) (*statement, error) {
 				}
 			}
 			i = end
-		default:
+		case '(':
+			depth++
 			i++
+		case ')':
+			depth--
+			i++
+		case ',':
+			if insert && depth == 0 { // VALUES (...), (...)
+				s.kind = changesRows
+			}
+			i++
+		default:
+			end := i
+			for end < len(sql) && isNameByte(sql[end]) {
+				end++
+			}
+			word := sql[i:end]
+			if wasFirst {
+				insert = strings.EqualFold(word, "INSERT")
+				s.kind = kinds[strings.ToUpper(word)]
+			} else if insert && strings.EqualFold(word, "SELECT") {
+				s.kind = changesRows
+			}
+			i = max(end, i+1)
 		}
 	}
 	if s.named && slices.ContainsFunc(s.placeholders, func(p placeholder) bool { return p.name == "" }) {

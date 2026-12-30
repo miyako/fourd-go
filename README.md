@@ -136,7 +136,23 @@ SQLSTATE `08S01`, as nobody knows whether 4D has carried it out.
 **4D rolls a transaction back when a statement in it fails, without saying so, and
 commits whatever follows.** So after an error, the driver refuses further
 statements in that transaction (SQLSTATE `25P02`), and `Commit` rolls back and
-returns an error. It cannot do this for transactions that you start by SQL.
+returns an error.
+
+This holds for a transaction that you start by SQL, too. Do that on a `sql.Conn`, as
+`db.Exec("START TRANSACTION")` gives the connection back to the pool at once: a
+connection that comes back with an open transaction is closed, and 4D rolls back.
+After an error, `COMMIT TRANSACTION` rolls back and returns an error, like `Commit`.
+
+Within a transaction, whichever way it began, you can start others by SQL. An error
+in an inner one undoes the outer one as well, and until all are rolled back, nothing
+else is accepted. `Commit` and `Rollback` of a `sql.Tx` end the inner ones, too.
+
+### Outside a transaction
+
+4D keeps the rows that an `UPDATE`, a `DELETE`, an `INSERT ... SELECT` or an `INSERT`
+of several rows had changed before it failed. The driver puts a transaction around
+these statements, so that they change all rows or none. That takes two more short
+requests. Within a transaction of yours, and for other statements, there are none.
 
 ## Errors
 
@@ -163,6 +179,9 @@ returns an error. It cannot do this for transactions that you start by SQL.
 - `COUNT(*)` can be NULL instead of 0 when nothing matches.
 - Rolling back the very first record a table ever had leaves that table unreadable
   (seen in 4D 21.2; an error of 4D, not of the driver).
+- After an insert was undone in a transaction because of a duplicate key, 4D can
+  refuse that key even once the row that had it is deleted (seen in 4D 21.2). The
+  driver's own transactions around an `INSERT` of several rows count, too.
 - An error in a row after the first page, such as a division by zero, crashes the
   4D 21.2 server.
 
