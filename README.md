@@ -177,8 +177,9 @@ requests. Within a transaction of yours, and for other statements, there are non
   Double quotes are an error.
 - `SELECT` needs a `FROM`.
 - `COUNT(*)` can be NULL instead of 0 when nothing matches.
-- Rolling back the very first record a table ever had leaves that table unreadable
-  (seen in 4D 21.2; an error of 4D, not of the driver).
+- If the first record a table ever had is read inside the transaction that added
+  it, and then rolled back, 4D 21 cannot read the table (error 1220) until another
+  record is added. This is an error of 4D, not of the driver.
 - After an insert was undone in a transaction because of a duplicate key, 4D can
   refuse that key even once the row that had it is deleted (seen in 4D 21.2). The
   driver's own transactions around an `INSERT` of several rows count, too.
