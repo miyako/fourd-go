@@ -12,9 +12,13 @@ import (
 )
 
 // Thousands of queries, with rows, pages and errors, do not take more and more
-// memory from C. A leak of the rows alone would be about 10 MB for every 1,000 of
-// them. (The process's size would not do as a measure: the race detector's memory
-// comes in jumps, and macOS compresses what is leaked.)
+// memory from C. A leak of the rows would be about 12 KB for each query. (The
+// process's size would not do as a measure: the race detector's memory comes in
+// jumps, and macOS compresses what is leaked.)
+//
+// The limit is not zero because the count of macOS 15 drifts: it grows by up to 270
+// bytes for each query, while the tool heap finds no more blocks than before.
+// Smaller leaks are for the leak sanitizer, which CI runs on Linux.
 func TestStableMemory(t *testing.T) {
 	if _, ok := cmem.InUse(); !ok {
 		t.Skip("this C library does not tell how much memory is in use")
@@ -39,20 +43,14 @@ S 002 ERROR\r\nError-Code:1301\r\nError-Component-Code:1\r\nError-Description:Fa
 	for range 5 {
 		round()
 	}
-	// The allocator of some macOS versions counts blocks that it keeps for later,
-	// up to some limit. A leak has none: it grows in each of these.
-	n, _ := cmem.InUse()
-	sizes := []int64{n}
-	for range 5 {
-		for range 10 {
-			round()
-		}
-		n, _ := cmem.InUse()
-		sizes = append(sizes, n)
-		if n < sizes[len(sizes)-2]+50_000 { // 50 bytes for each query
-			t.Log("bytes:", sizes)
-			return
-		}
+	const queries = 2000
+	before, _ := cmem.InUse()
+	for range queries / 100 {
+		round()
 	}
-	t.Error("C code leaks memory; bytes:", sizes)
+	after, _ := cmem.InUse()
+	t.Logf("%d bytes, then %d", before, after)
+	if after > before+queries*1000 {
+		t.Error("C code leaks memory")
+	}
 }
