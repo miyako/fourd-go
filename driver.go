@@ -65,9 +65,10 @@ func (c *connector) Connect(ctx context.Context) (driver.Conn, error) {
 // conn is a connection. database/sql calls its methods one at a time.
 type conn struct {
 	backend wire.Backend
-	broken  bool // no longer usable
-	inTx    bool
-	failure error // what went wrong in the transaction, after which 4D has none
+	broken  bool  // no longer usable
+	depth   int   // of transactions, whether started by BeginTx or by SQL
+	begun   bool  // the outermost one is of BeginTx
+	failure error // what went wrong in the transaction, after which 4D may have none
 }
 
 var (
@@ -84,8 +85,8 @@ var (
 	_ driver.StmtQueryContext   = (*stmt)(nil)
 )
 
-// execute sends a statement. It returns driver.ErrBadConn, wrapped, only if
-// nothing was sent.
+// execute carries out a statement and keeps track of transactions. It returns
+// driver.ErrBadConn, wrapped, only if the statement had no effect.
 func (c *conn) execute(ctx context.Context, s *statement, args []driver.NamedValue) (*wire.Reply, error) {
 	text, count, parameters, err := s.bind(args)
 	if err != nil {
@@ -95,7 +96,81 @@ func (c *conn) execute(ctx context.Context, s *statement, args []driver.NamedVal
 		return nil, err
 	}
 	if c.failure != nil {
-		return nil, errTransaction(c.failure)
+		return c.executeAfterFailure(ctx, s.kind, text)
+	}
+	if s.kind == changesRows && c.depth == 0 {
+		return c.allOrNothing(ctx, text, count, parameters)
+	}
+	reply, err := c.send(ctx, text, count, parameters)
+	if err != nil {
+		return nil, err
+	}
+	switch s.kind {
+	case start:
+		c.depth++
+	case commit, rollback:
+		c.ended()
+	}
+	return reply, nil
+}
+
+// executeAfterFailure refuses everything but the end of the transaction. An
+// inner one can only be rolled back, and BeginTx's own is left to its Tx.
+func (c *conn) executeAfterFailure(ctx context.Context, k kind, text string) (*wire.Reply, error) {
+	failure := c.failure
+	outermost := c.depth == 1
+	if outermost && c.begun || k != rollback && !(k == commit && outermost) {
+		return nil, errTransaction(failure)
+	}
+	if k == commit {
+		text = "ROLLBACK TRANSACTION"
+	}
+	reply, err := c.send(ctx, text, 0, nil)
+	if err != nil {
+		return nil, err
+	}
+	c.ended()
+	if k == commit {
+		return nil, errTransaction(failure)
+	}
+	return reply, nil
+}
+
+// ended notes the end of the innermost transaction. (4D does not mind if there
+// is none.)
+func (c *conn) ended() {
+	c.depth = max(c.depth-1, 0)
+	if c.depth == 0 {
+		c.begun, c.failure = false, nil
+	}
+}
+
+// allOrNothing puts a transaction around a statement outside of any: 4D would
+// keep the rows that it had changed before an error. If the connection is lost,
+// or closed as the context ended, 4D rolls back by itself.
+func (c *conn) allOrNothing(ctx context.Context, text string, count int, parameters []byte) (*wire.Reply, error) {
+	if _, err := c.send(ctx, "START TRANSACTION", 0, nil); err != nil {
+		return nil, err
+	}
+	reply, err := c.send(ctx, text, count, parameters)
+	if err == nil {
+		if _, err = c.send(ctx, "COMMIT TRANSACTION", 0, nil); err == nil {
+			return reply, nil
+		}
+	}
+	if !c.broken {
+		// Even if the context has just ended.
+		if _, e := c.send(context.Background(), "ROLLBACK TRANSACTION", 0, nil); e != nil {
+			c.broken = true
+		}
+	}
+	return nil, err
+}
+
+// send sends a statement and nothing else.
+func (c *conn) send(ctx context.Context, text string, count int, parameters []byte) (*wire.Reply, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if c.broken || !c.backend.Alive() {
 		c.broken = true
@@ -117,7 +192,7 @@ func (c *conn) failed(err error) error {
 	}
 	c.broken = c.broken || e.Lost
 	err = newError(e)
-	if c.inTx && c.failure == nil {
+	if c.depth > 0 && c.failure == nil {
 		// Most errors make 4D roll back and carry out what follows as if there
 		// had never been a transaction. Nothing may follow, then.
 		c.failure = err
@@ -190,10 +265,13 @@ func (c *conn) BeginTx(ctx context.Context, options driver.TxOptions) (driver.Tx
 	if options.ReadOnly {
 		return nil, unsupported("4D has no read-only transactions")
 	}
+	if c.depth > 0 {
+		return nil, &Error{SQLState: "25001", Message: "there is already a transaction; start one within it by SQL"}
+	}
 	if err := c.run(ctx, "START TRANSACTION"); err != nil {
 		return nil, err
 	}
-	c.inTx = true
+	c.depth, c.begun = 1, true
 	return tx{c}, nil
 }
 
@@ -214,7 +292,9 @@ func (c *conn) ResetSession(ctx context.Context) error {
 	return nil
 }
 
-func (c *conn) IsValid() bool { return !c.broken }
+// IsValid is asked when the connection goes back to the pool. With a transaction
+// that was started by SQL and not ended, it is closed, and 4D rolls back.
+func (c *conn) IsValid() bool { return !c.broken && c.depth == 0 }
 
 func (c *conn) Close() error {
 	c.broken = true
@@ -237,14 +317,18 @@ func (t tx) Commit() error {
 
 func (t tx) Rollback() error { return t.end("ROLLBACK TRANSACTION") }
 
+// end ends the transaction, and all that were started by SQL within it.
 func (t tx) end(query string) error {
-	t.c.inTx, t.c.failure = false, nil
-	err := t.c.run(context.Background(), query)
-	if err != nil {
-		// Whatever state the transaction is in, nobody should inherit it.
-		t.c.broken = true
+	depth := t.c.depth
+	t.c.depth, t.c.begun, t.c.failure = 0, false, nil
+	for range depth {
+		if err := t.c.run(context.Background(), query); err != nil {
+			// Whatever state the transaction is in, nobody should inherit it.
+			t.c.broken = true
+			return err
+		}
 	}
-	return err
+	return nil
 }
 
 type result int64

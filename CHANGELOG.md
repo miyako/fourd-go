@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+**Update if you start transactions by SQL, or change several rows outside of one.**
+
+- A transaction begun with `START TRANSACTION` in SQL is as safe as one of `BeginTx`.
+  4D silently ends it at most errors, and up to 0.1.2 whatever followed was stored
+  for good, even with a `ROLLBACK TRANSACTION` at the end.
+- Outside a transaction, `UPDATE`, `DELETE`, `INSERT ... SELECT` and `INSERT` of
+  several rows change all rows or none. 4D keeps those that it had changed before an
+  error. The price is two more short requests for each of these statements.
+- A connection that goes back to the pool with an open transaction is closed, and 4D
+  rolls back. The next user used to inherit the transaction.
+
+What behaves differently:
+
+- After an error in a transaction begun by SQL, statements are refused with SQLSTATE
+  `25P02` until `ROLLBACK TRANSACTION`. `COMMIT TRANSACTION` rolls back and returns an
+  error.
+- `db.Exec("START TRANSACTION")` on the pool has no lasting effect any more, even with
+  `SetMaxOpenConns(1)`: **the statements after it are stored at once.** Use `BeginTx`
+  or a `sql.Conn`.
+- An error in an inner transaction undoes the outer one as well.
+- `Commit` and `Rollback` end the transactions that were started by SQL within.
+- `BeginTx` on a `sql.Conn` that is in a transaction is an error (`25001`).
+
 ## 0.1.2
 
 - SQLlib_4D 2.0.2. It fixes how the library itself connects: stack corruption with
