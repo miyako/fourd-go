@@ -179,6 +179,9 @@ requests. Within a transaction of yours, and for other statements, there are non
 - `COUNT(*)` can be NULL instead of 0 when nothing matches.
 - Rolling back the very first record a table ever had leaves that table unreadable
   (seen in 4D 21.2; an error of 4D, not of the driver).
+- After an insert was undone in a transaction because of a duplicate key, 4D can
+  refuse that key even once the row that had it is deleted (seen in 4D 21.2). The
+  driver's own transactions around an `INSERT` of several rows count, too.
 - An error in a row after the first page, such as a division by zero, crashes the
   4D 21.2 server.
 

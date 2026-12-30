@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 **Update if you start transactions by SQL, or change several rows outside of one.**
 
@@ -24,6 +24,8 @@ What behaves differently:
 - An error in an inner transaction undoes the outer one as well.
 - `Commit` and `Rollback` end the transactions that were started by SQL within.
 - `BeginTx` on a `sql.Conn` that is in a transaction is an error (`25001`).
+- 4D can refuse a key for good after an insert of several rows was undone because of
+  it; see [What to know about 4D's SQL](README.md#what-to-know-about-4ds-sql).
 
 ## 0.1.2
 
