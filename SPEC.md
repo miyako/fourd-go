@@ -23,7 +23,7 @@ The driver is built on SQLlib_4D through cgo. Go users expect `go get` to work w
 - The C sources of the pinned SQLlib_4D release are **copied** into `internal/clib/` by `scripts/vendor-sqllib.sh`, unchanged, with a file that records tag, commit and hashes. CI fails if they differ from that tag. (This replaces the submodule of appendix A.1.)
 - cgo compiles them with the system's C compiler. Windows needs MinGW-w64.
 - **TLS** needs OpenSSL, which `go get` cannot bring along. The default build has none. The build tag `fourd_openssl` links it through pkg-config. Without the tag every `sslmode` except `disabled` is an error that names the tag; `preferred` is also an error, so that nobody gets plain text unawares.
-- The shim (`shim.c`) opens the socket and logs in itself, because the library's connect cannot be interrupted and uses `select()`, and it depends on the `out_of_step` flag of SQLlib_4D 2.0.1.
+- The shim (`shim.c`) opens the socket and logs in itself, because the library's connect cannot be interrupted, and it depends on the `out_of_step` flag, new in SQLlib_4D 2.0.1.
 - All cgo is in one internal package behind a small interface (`dial`, `exec`, `fetch`, `close`, `abort`). A backend in pure Go, with `crypto/tls`, cross compilation and no C compiler, could later replace it without changing the API. What was learnt towards that decision, including a comparison with the client in `tabularis-4d`, is in [docs/BACKEND.md](docs/BACKEND.md).
 
 cgo costs per call, so a page crosses the border once and is decoded in Go. Go memory passed to C follows the pointer rules; tests run with `GODEBUG=cgocheck=1` and the race detector.
@@ -100,7 +100,7 @@ Accepted when: `go get` followed by the README's example builds on a clean macOS
 
 ## A.1 Foundation
 
-- Built on [SQLlib_4D](https://github.com/miyako/SQLlib_4D) (`lib4d_sql`, C, multi-licensed, used under BSD), as a git submodule at `third_party/SQLlib_4D`, pinned to a release tag. This project needs 2.0.1, and `internal/clib` is its tag v2.0.1. (v0.1.0, when the project was still called go-fourd, was tagged shortly before that release, from the same commit, b849c72.) Nothing in the submodule is edited here; defects go upstream.
+- Built on [SQLlib_4D](https://github.com/miyako/SQLlib_4D) (`lib4d_sql`, C, multi-licensed, used under BSD), as a git submodule at `third_party/SQLlib_4D`, pinned to a release tag. This project needs 2.0.1 or newer, and `internal/clib` is the tag v2.0.2. (v0.1.0, when the project was still called go-fourd, was tagged shortly before that release, from the same commit, b849c72.) Nothing in the submodule is edited here; defects go upstream.
 - `FOURD_OPTIONS` (host, TLS, page size, protocol version) and the public `FOURD_API` functions in `lib4d_sql/fourd.h` are the only interface used, wherever that is enough. Where it is not, isolate the use of internals in one file and list it in the README's developer section.
 - The library is linked statically into the binary. Only the entry points the host needs are exported (macOS `-exported_symbol`, Linux version script, Windows `.def`), so that names never clash with other modules in the process.
 - A connection is not thread safe. The binding serialises calls on one connection, and never holds a runtime-wide lock (GIL and the like) while waiting for the network.

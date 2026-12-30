@@ -1,7 +1,7 @@
 #!/bin/sh
 # Copies the C sources of an SQLlib_4D release into internal/clib, unchanged.
 #
-#   scripts/vendor-sqllib.sh v2.0.1    vendor this tag, or a full commit hash
+#   scripts/vendor-sqllib.sh v2.0.2    vendor this tag, or a full commit hash
 #   scripts/vendor-sqllib.sh --check   fail if internal/clib differs from what
 #                                      internal/clib/VENDOR names
 #

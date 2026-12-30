@@ -3,9 +3,8 @@
  *
  * This is the only file that uses the library's internals (fourd_int.h):
  *
- *  - It opens the socket itself. fourd_connect_ex() cannot be interrupted while
- *    it connects, and it waits with select(), which must not be used with the
- *    high descriptor numbers that a busy Go program has.
+ *  - It opens the socket itself, as fourd_connect_ex() cannot be interrupted
+ *    while it connects.
  *  - It logs in with the wanted picture formats, for which there is no option.
  *  - It asks whether the next bytes from the server would be the start of a
  *    reply (out_of_step). If not, the connection is given up.

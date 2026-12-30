@@ -11,7 +11,7 @@ import (
 )
 
 // Version is the version of this driver.
-const Version = "0.1.1"
+const Version = "0.1.2"
 
 func init() {
 	sql.Register("fourd", &Driver{})

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- SQLlib_4D 2.0.2. It fixes how the library itself connects: stack corruption with
+  1,024 or more open files, and refused connections that Windows reported late.
+  This driver opens its connections with code of its own and had neither problem,
+  so nothing changes for its users.
+
 ## 0.1.1
 
 - The project is now called fourd-go, like its siblings, and the import path is

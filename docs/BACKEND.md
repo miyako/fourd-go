@@ -50,12 +50,12 @@ The stand-in gives 13 to 16 ms for pages of 100 rows, 17 to 19 ms for 1,000 and
 | Protocol | One implementation, shared with PDO_4D and others, and tested by them | A second one to maintain |
 
 The shim had to do more than expected. It connects by itself, since the library
-cannot be interrupted while it does and waits with `select()`, which fails with
-more than 1,024 open files. It needs four internals of the library.
+cannot be interrupted while it does (and, until 2.0.2, corrupted memory with 1,024
+or more open files). It needs four internals of the library.
 
 ## What the client in tabularis-4d lacks
 
-It is part of a program, not a package. Compared with SQLlib_4D 2.0.1:
+It is part of a program, not a package. Compared with SQLlib_4D 2.0.2:
 
 - no parameters: values are written into the SQL
 - it does not know the status byte `0xFF`, with which 4D reports an error in a

@@ -60,8 +60,8 @@ extern "C" {
 
 #define FOURD_VERSION_MAJOR 2
 #define FOURD_VERSION_MINOR 0
-#define FOURD_VERSION_PATCH 1
-#define FOURD_VERSION_STRING "2.0.1"
+#define FOURD_VERSION_PATCH 2
+#define FOURD_VERSION_STRING "2.0.2"
 
 /* Default TCP port of the 4D SQL server.  It is configurable in 4D. */
 #define FOURD_DEFAULT_PORT 19812

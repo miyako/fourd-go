@@ -23,8 +23,9 @@
 #  define FOURD_TIMED_OUT(e) ((e) == WSAETIMEDOUT || (e) == WSAEWOULDBLOCK)
 #else
 #  include <fcntl.h>
-#  include <sys/select.h>
+#  include <poll.h>
 #  include <sys/time.h>
+#  include <time.h>
 #  include <netinet/tcp.h>
 #  define FOURD_SOCKET_ERROR_FN() errno
 #  define FOURD_WOULDBLOCK(e) ((e) == EINPROGRESS || (e) == EWOULDBLOCK)
@@ -110,19 +111,48 @@ int fourd_socket_peer_is_gone(FOURD *cnx)
 #endif
 }
 
-static int fourd_socket_wait_writable(SOCKET fd, unsigned int timeout_ms)
+/* Waits for the outcome of a connect(), which SO_ERROR then tells.  Returns 0
+ * after the timeout and a negative number on failure. */
+static int fourd_socket_wait_connected(SOCKET fd, unsigned int timeout_ms)
 {
-    fd_set wfds;
+#if defined(_WIN32)
+    /* An fd_set is a list of handles here, so any value fits.  A connection
+     * that failed is reported in the exception set only.  (WSAPoll does not
+     * report it at all before Windows 10 2004.) */
+    fd_set writable;
+    fd_set failed;
     struct timeval tv;
 
-    FD_ZERO(&wfds);
-    FD_SET(fd, &wfds);
+    FD_ZERO(&writable);
+    FD_ZERO(&failed);
+    FD_SET(fd, &writable);
+    FD_SET(fd, &failed);
     tv.tv_sec = (long)(timeout_ms / 1000);
     tv.tv_usec = (long)((timeout_ms % 1000) * 1000);
-#if defined(_WIN32)
-    return select(0, NULL, &wfds, NULL, &tv);
+    return select(0, NULL, &writable, &failed, &tv);
 #else
-    return select(fd + 1, NULL, &wfds, NULL, &tv);
+    /* Not select(): an fd_set has no room for descriptors from FD_SETSIZE. */
+    struct timespec start;
+    struct timespec now;
+    struct pollfd p;
+    int64_t left = timeout_ms;
+    int result;
+
+    p.fd = fd;
+    p.events = POLLOUT;
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    for (;;) {
+        p.revents = 0;
+        result = poll(&p, 1, left > INT_MAX ? INT_MAX : (int)left);
+        if (result >= 0 || errno != EINTR)
+            return result;
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        left = (int64_t)timeout_ms -
+               ((int64_t)(now.tv_sec - start.tv_sec) * 1000 +
+                (now.tv_nsec - start.tv_nsec) / 1000000);
+        if (left < 0)
+            left = 0;
+    }
 #endif
 }
 
@@ -196,7 +226,7 @@ int fourd_socket_connect(FOURD *cnx, const char *host, unsigned int port,
                 closesocket(fd);
                 continue;
             }
-            result = fourd_socket_wait_writable(fd, timeout_ms);
+            result = fourd_socket_wait_connected(fd, timeout_ms);
             if (result > 0) {
                 if (getsockopt(fd, SOL_SOCKET, SO_ERROR, (char *)&so_error,
                                &so_error_size) == 0 &&
