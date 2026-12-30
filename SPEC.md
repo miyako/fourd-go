@@ -143,7 +143,7 @@ From PDO_4D (tested against 4D 21.2) and tabularis-4d. Confirm each point agains
 - **Outside a transaction, a failed statement keeps the rows it had already changed:** UPDATE, DELETE, INSERT ... SELECT, and INSERT with several rows (`VALUES (5), (1)` with a duplicate 1 stores 5). 4D's setting "SQL Autocommit" (off by default) is said to prevent it.
 - 4D rolls back when the connection is closed.
 - An error in a row after the first page crashes the server (4D 21.2, found by fourd-dotnet).
-- Rolling back the first record a table ever had leaves the table unreadable (4D 21.2; a server error, 1220).
+- If the first record a table ever had is read inside the transaction that added it, and then rolled back, 4D cannot read the table (error 1220) until another record is added (21.2, 21.3 LTS, 21 R5). Without the read it is fine.
 - A `UNIQUE` column in a table without a primary key rejects every insert with 1248; `PRIMARY KEY` works.
 - DDL locks the schema: parallel DDL fails with 1208 or 1167. `CREATE TABLE` reports one affected row.
 
