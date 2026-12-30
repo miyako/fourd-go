@@ -12,9 +12,9 @@ import (
 )
 
 // Thousands of queries, with rows, pages and errors, do not take more and more
-// memory from C. A leak of the rows alone would be about 20 MB. (The process's
-// size would not do as a measure: the race detector's memory comes in jumps, and
-// macOS compresses what is leaked.)
+// memory from C. A leak of the rows alone would be about 10 MB for every 1,000 of
+// them. (The process's size would not do as a measure: the race detector's memory
+// comes in jumps, and macOS compresses what is leaked.)
 func TestStableMemory(t *testing.T) {
 	if _, ok := cmem.InUse(); !ok {
 		t.Skip("this C library does not tell how much memory is in use")
@@ -39,13 +39,20 @@ S 002 ERROR\r\nError-Code:1301\r\nError-Component-Code:1\r\nError-Description:Fa
 	for range 5 {
 		round()
 	}
-	before, _ := cmem.InUse()
-	for range 20 {
-		round()
+	// The allocator of some macOS versions counts blocks that it keeps for later,
+	// up to some limit. A leak has none: it grows in each of these.
+	n, _ := cmem.InUse()
+	sizes := []int64{n}
+	for range 5 {
+		for range 10 {
+			round()
+		}
+		n, _ := cmem.InUse()
+		sizes = append(sizes, n)
+		if n < sizes[len(sizes)-2]+50_000 { // 50 bytes for each query
+			t.Log("bytes:", sizes)
+			return
+		}
 	}
-	after, _ := cmem.InUse()
-	t.Logf("%d bytes, then %d", before, after)
-	if after > before+100_000 { // 50 bytes for each query
-		t.Error("C code leaks memory")
-	}
+	t.Error("C code leaks memory; bytes:", sizes)
 }
